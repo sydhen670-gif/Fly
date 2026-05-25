@@ -1,0 +1,183 @@
+--// MOBILE FLY GUI
+--// Toggle Fly + Select Player
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local Humanoid = Character:WaitForChild("Humanoid")
+local Root = Character:WaitForChild("HumanoidRootPart")
+local Camera = workspace.CurrentCamera
+
+-- SETTINGS
+local FlySpeed = 70
+local Flying = false
+local SelectedPlayer = LocalPlayer
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "SydhenFlyUI"
+gui.Parent = game.CoreGui
+gui.ResetOnSpawn = false
+
+local main = Instance.new("Frame")
+main.Parent = gui
+main.Size = UDim2.new(0,260,0,320)
+main.Position = UDim2.new(0.05,0,0.2,0)
+main.BackgroundColor3 = Color3.fromRGB(20,20,20)
+main.BorderSizePixel = 0
+main.Active = true
+main.Draggable = true
+
+local corner = Instance.new("UICorner", main)
+corner.CornerRadius = UDim.new(0,12)
+
+local title = Instance.new("TextLabel")
+title.Parent = main
+title.Size = UDim2.new(1,0,0,40)
+title.BackgroundTransparency = 1
+title.Text = "SYDHEN FLY"
+title.TextColor3 = Color3.new(1,1,1)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 22
+
+-- Player List
+local scrolling = Instance.new("ScrollingFrame")
+scrolling.Parent = main
+scrolling.Position = UDim2.new(0,10,0,50)
+scrolling.Size = UDim2.new(1,-20,0,180)
+scrolling.CanvasSize = UDim2.new(0,0,0,0)
+scrolling.BackgroundColor3 = Color3.fromRGB(30,30,30)
+scrolling.BorderSizePixel = 0
+scrolling.ScrollBarThickness = 4
+
+local scrollCorner = Instance.new("UICorner", scrolling)
+scrollCorner.CornerRadius = UDim.new(0,8)
+
+local layout = Instance.new("UIListLayout")
+layout.Parent = scrolling
+layout.Padding = UDim.new(0,5)
+
+-- Selected Label
+local selectedLabel = Instance.new("TextLabel")
+selectedLabel.Parent = main
+selectedLabel.Position = UDim2.new(0,10,0,240)
+selectedLabel.Size = UDim2.new(1,-20,0,30)
+selectedLabel.BackgroundTransparency = 1
+selectedLabel.Text = "Selected: "..SelectedPlayer.Name
+selectedLabel.TextColor3 = Color3.new(1,1,1)
+selectedLabel.Font = Enum.Font.Gotham
+selectedLabel.TextSize = 16
+
+-- Fly Button
+local flyButton = Instance.new("TextButton")
+flyButton.Parent = main
+flyButton.Position = UDim2.new(0.1,0,0,275)
+flyButton.Size = UDim2.new(0.8,0,0,35)
+flyButton.BackgroundColor3 = Color3.fromRGB(0,170,255)
+flyButton.Text = "FLY : OFF"
+flyButton.TextColor3 = Color3.new(1,1,1)
+flyButton.Font = Enum.Font.GothamBold
+flyButton.TextSize = 18
+flyButton.BorderSizePixel = 0
+
+local flyCorner = Instance.new("UICorner", flyButton)
+flyCorner.CornerRadius = UDim.new(0,10)
+
+-- BODY MOVERS
+local bv = Instance.new("BodyVelocity")
+bv.MaxForce = Vector3.new(9e9,9e9,9e9)
+
+local bg = Instance.new("BodyGyro")
+bg.MaxTorque = Vector3.new(9e9,9e9,9e9)
+bg.P = 9e4
+
+-- REFRESH PLAYERS
+local function RefreshPlayers()
+	for _,v in pairs(scrolling:GetChildren()) do
+		if v:IsA("TextButton") then
+			v:Destroy()
+		end
+	end
+
+	for _,plr in pairs(Players:GetPlayers()) do
+		local btn = Instance.new("TextButton")
+		btn.Parent = scrolling
+		btn.Size = UDim2.new(1,-5,0,35)
+		btn.BackgroundColor3 = Color3.fromRGB(45,45,45)
+		btn.TextColor3 = Color3.new(1,1,1)
+		btn.Font = Enum.Font.Gotham
+		btn.TextSize = 16
+		btn.Text = plr.Name
+		btn.BorderSizePixel = 0
+
+		local btnCorner = Instance.new("UICorner", btn)
+		btnCorner.CornerRadius = UDim.new(0,8)
+
+		btn.MouseButton1Click:Connect(function()
+			SelectedPlayer = plr
+			selectedLabel.Text = "Selected: "..plr.Name
+		end)
+	end
+
+	scrolling.CanvasSize = UDim2.new(0,0,0,layout.AbsoluteContentSize.Y + 10)
+end
+
+RefreshPlayers()
+
+Players.PlayerAdded:Connect(RefreshPlayers)
+Players.PlayerRemoving:Connect(RefreshPlayers)
+
+-- FLY FUNCTION
+local function StartFly()
+	local targetChar = SelectedPlayer.Character
+	if not targetChar then return end
+
+	local targetRoot = targetChar:FindFirstChild("HumanoidRootPart")
+	local targetHum = targetChar:FindFirstChild("Humanoid")
+
+	if not targetRoot or not targetHum then return end
+
+	Root = targetRoot
+	Humanoid = targetHum
+
+	bv.Parent = Root
+	bg.Parent = Root
+
+	Humanoid.PlatformStand = true
+end
+
+local function StopFly()
+	Flying = false
+
+	bv.Parent = nil
+	bg.Parent = nil
+
+	if Humanoid then
+		Humanoid.PlatformStand = false
+	end
+end
+
+flyButton.MouseButton1Click:Connect(function()
+	Flying = not Flying
+
+	if Flying then
+		flyButton.Text = "FLY : ON"
+		flyButton.BackgroundColor3 = Color3.fromRGB(0,200,100)
+		StartFly()
+	else
+		flyButton.Text = "FLY : OFF"
+		flyButton.BackgroundColor3 = Color3.fromRGB(0,170,255)
+		StopFly()
+	end
+end)
+
+RunService.RenderStepped:Connect(function()
+	if Flying and Root then
+		bg.CFrame = Camera.CFrame
+
+		local moveDir = Humanoid.MoveDirection
+		bv.Velocity = Camera.CFrame:VectorToWorldSpace(moveDir) * FlySpeed
+	end
+end)
